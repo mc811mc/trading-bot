@@ -1,6 +1,6 @@
 # Development roadmap
 
-Phases 1 and 2 are authorized. Phase 2 implementation is in progress. The owner must approve each transition. See [the progress report](../PROGRESS.md) for the implemented files and verification results and [the project constraints](../AGENTS.md) for the trading mandate and risk limits.
+Phases 1 and 2 are authorized. Phase 2 implementation is complete, with offline tests and bounded authenticated checks recorded in PROGRESS.md. Sustained live-session delivery remains an operational verification item. Phase 3 is not authorized. The owner must approve each transition. See [the progress report](../PROGRESS.md) for the implemented files and verification results and [the project constraints](../AGENTS.md) for the trading mandate and risk limits.
 
 | Phase | Deliverable | What to verify before advancing |
 | --- | --- | --- |

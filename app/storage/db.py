@@ -3,6 +3,7 @@
 import re
 import sqlite3
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 DEFAULT_SYMBOLS = (
@@ -38,8 +39,8 @@ def connect(path: str | Path, *, readonly: bool = False):
 
 
 def initialize(path: str | Path, capacity: int = 30) -> None:
-    if not 1 <= capacity <= 10000:
-        raise ValueError("Subscription capacity must be between 1 and 10000.")
+    if not 1 <= capacity <= 30:
+        raise ValueError("Subscription capacity must be between 1 and 30.")
     with connect(path) as connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("BEGIN IMMEDIATE")
@@ -48,7 +49,7 @@ def initialize(path: str | Path, capacity: int = 30) -> None:
             "(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
         )
         version = connection.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
-        if version is not None and version > 1:
+        if version is not None and version > 2:
             raise ValueError("Database schema is newer than this application.")
         if version is None:
             connection.execute(
@@ -63,6 +64,15 @@ def initialize(path: str | Path, capacity: int = 30) -> None:
                 [(symbol, int(index < capacity)) for index, symbol in enumerate(DEFAULT_SYMBOLS)],
             )
             connection.execute("INSERT INTO schema_migrations(version) VALUES (1)")
+        if version is None or version < 2:
+            from app.storage.market import SCHEMA
+            for statement in SCHEMA:
+                connection.execute(statement)
+            connection.execute("INSERT INTO schema_migrations(version) VALUES (2)")
+        connection.execute("UPDATE watchlist SET updated_at=replace(updated_at,' ','T') || '+00:00' "
+                           "WHERE instr(updated_at,'T')=0")
+        connection.execute("UPDATE schema_migrations SET applied_at=replace(applied_at,' ','T') || '+00:00' "
+                           "WHERE instr(applied_at,'T')=0")
         count = connection.execute("SELECT COUNT(*) FROM watchlist WHERE enabled=1").fetchone()[0]
         if count > capacity:
             raise ValueError("Disable excess watchlist symbols before lowering subscription capacity.")
@@ -97,9 +107,9 @@ def set_symbol(connection: sqlite3.Connection, symbol: str, active: bool = True)
     if active and count >= capacity:
         raise ValueError("Streaming symbol capacity reached. Disable another symbol first.")
     connection.execute(
-        "INSERT INTO watchlist(symbol,enabled) VALUES (?,?) ON CONFLICT(symbol) "
-        "DO UPDATE SET enabled=excluded.enabled,updated_at=CURRENT_TIMESTAMP",
-        (symbol, int(active)),
+        "INSERT INTO watchlist(symbol,enabled,updated_at) VALUES (?,?,?) ON CONFLICT(symbol) "
+        "DO UPDATE SET enabled=excluded.enabled,updated_at=excluded.updated_at",
+        (symbol, int(active), datetime.now(UTC).isoformat()),
     )
 
 

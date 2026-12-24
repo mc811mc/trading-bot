@@ -1,6 +1,6 @@
 # Phase 1 progress · 2026-12-03
 
-**Status:** Phase 1 implementation and local verification are complete. The owner’s authenticated paper-account check is pending. Phase 2 requires separate approval.
+**Current status (December 24, 2026):** Phase 2 implementation complete. Offline acceptance tests and bounded authenticated checks passed; sustained live-session bar delivery remains unverified. Phase 1 owner visual comparison remains outstanding. Phase 3 is not authorized. See the latest entries below. Earlier entries preserve historical evidence.
 
 ## Delivered
 
@@ -69,3 +69,91 @@ The owner authorized Phase 2. Phase 1 configuration remediation is saved and its
 Phase 2 is in progress. Added `app/storage/db.py` with transactional schema versioning, WAL connections, read-only connections, persistent 19-symbol watchlist, validation, and transactional subscription-capacity enforcement. Added `tests/test_storage.py`. The complete current suite passes 47 tests with zero failures or skips.
 
 Historical bars storage, downloads, collector, sessions, aggregation, quality reporting, dashboard enhancements, export and Phase 2 operational documentation remain pending. The watchlist currently validates ticker syntax. Provider asset eligibility checks remain to be integrated. Phase 2 acceptance has not been reached.
+
+## Phase 2 resumed December 24, 2026
+
+- Local baseline checkpoint: `bc556e4`. Git exclusions checked for credentials, local environments, databases/journals and logs. No push authorized or performed.
+- Baseline regression: 47 tests passed; dependency check passed.
+- Implementation sequence: bars/resumable downloads; calendars/sessions; independent collector/recovery; aggregation/quality; eligibility; dashboard/export; acceptance tests and operations guide.
+- Official Basic plan documentation reviewed: IEX real-time, 30 streaming symbols, 200 historical calls/minute, historical availability advertised since 2016, recent historical access restrictions. Default IEX; explicit isolated SIP history; conservative 16-minute historical cutoff. No paid feed activation.
+- Authenticated Phase 2 access and actual database coverage are not yet verified. No target history range was specified; downloads will be explicit and coverage reported from stored records.
+
+### Milestone 1 — historical storage and downloads
+
+Implemented schema v2, validated minute OHLCV/VWAP/count models, feed/adjustment isolation, deterministic upserts, historical repair precedence, SDK pagination, bounded retries and rate pacing. Daily chunks commit bars and resume cursor atomically; rerunning the same range resumes it, explicit refresh rechecks it. All 59 tests passed. Downloads use half-open UTC ranges and stable ticker identity (`asof=-`). No authenticated download performed at this milestone.
+
+### Milestone 2 — calendars and timezones
+
+Broker calendar caching now stores trading and nontrading dates, regular/extended boundaries and fetch times. SDK exchange-local times are normalized to UTC; displays support New York and Seoul. Unknown calendar coverage and unverified extended/overnight periods remain explicit. Early-close, holiday, weekend and DST tests pass. Regression: 61 tests passed.
+
+### Milestone 3 — independent collection and recovery
+
+Added an independent IEX bar/updated-bar worker, Basic 30-symbol cap, OS process lock, graceful stop, persisted worker status, SDK reconnect/staleness handling, dynamic watchlist reload and day-by-day historical gap repair. Repair cursors persist across restarts and advance only after writes succeed. Recent stream data and historical repair use isolated provenance; historical results take precedence. Regression: 64 tests passed. Live stream access not yet authenticated.
+
+### Milestone 4 — aggregation and quality
+
+Added session-aligned 1/5/15/30-minute, hourly and daily aggregation with volume-weighted VWAP, observed/expected counts and completeness flags. Feed/adjustment mixing is rejected. Quality reports include regular-session missing-minute candidates, unknown calendar dates, zero volume, duplicates and session-aware staleness. No synthetic fills; IEX gaps may reflect no eligible trades. Regression: 66 tests passed.
+
+### Milestone 5 — provider eligibility
+
+Added fresh provider validation of active/tradable US equities on supported exchanges, restricted to the reviewed 19-symbol universe. Missing, stale, unknown, leveraged/inverse and unsupported products fail closed. Collector checks eligibility before subscribing; UI/CLI enable and download actions validate first. This is research eligibility, not execution authorization. Regression: 73 tests passed.
+
+### Milestone 6 — dashboard and export
+
+Added an offline-capable Streamlit market-data page with stored coverage, worker heartbeat, research watchlist management, provider eligibility refresh, explicit resumable historical downloads, quality reports, session/timeframe selection, charts and CSV export including UTC/New York/Seoul times. Added CLI init/download/calendar/collect/quality/coverage/export/watchlist/validation and online backup commands. Regression: 77 tests passed, including SDK HTTP pagination and Streamlit offline/error tests. Authenticated sampling is being checked separately.
+
+
+### Milestone 7 — Phase 2 implementation acceptance
+
+**Implementation complete; stop at the Phase 2 boundary.** No strategies, orders, AI, paid subscriptions, live trading or deployment were introduced. No GitHub push was performed.
+
+Delivered files:
+
+- `app/market_data/models.py`, `provider.py`, `download.py`: validated minute bars, restricted SDK transport, pagination, paced retries and resumable history.
+- `app/storage/db.py`, `market.py`: transactional schema v1-to-v2 migration, feed/adjustment-aware bars, download jobs, calendar cache, eligibility, collector cursors and status.
+- `app/market_data/sessions.py`, `collector.py`, `analysis.py`, `eligibility.py`: exchange calendars and dual timezone handling, independent IEX collection/recovery, session aggregation/quality and provider research eligibility.
+- `app/market_data/cli.py`: operations CLI including online backup and CSV export.
+- `dashboard/market_data.py`, `dashboard/pages/1_Market_Data.py`: separate Streamlit market-data management page; account behavior preserved.
+- Six new test modules plus migration/capacity tests in `tests/test_storage.py`; workflow renamed for paper/market data. `scripts/verify_stream.py` provides a bounded authenticated handshake probe.
+- Updated README, roadmap, dependency declarations and `docs/PHASE_2_OPERATIONS.md` with beginner commands and recovery guidance.
+
+#### Offline verification
+
+- **84 tests passed**, with deprecation warnings treated as errors. The baseline 47 tests remain covered; all network access is blocked in tests.
+- Dependency check: no broken requirements. Python compilation and `git diff --check` passed.
+- SDK HTTP pagination exercised with explicit feed/adjustment/as-of policy, inclusive-provider/exclusive-local boundaries and paper endpoint rejection.
+- Tests cover resume/cancellation/rollback, correction precedence, isolation, migration, process locks, persisted repair cursors, reconnect backoff, invalid stream callbacks, holiday/early-close/DST sessions, aggregation completeness, quality gaps, eligibility expiry and dashboard offline/populated/error states.
+- CSV export produced 42 five-minute regular-session bars from the early-close IEX sample. SQLite online backup succeeded.
+- Credential-value scan passed across 51 source/documentation files without printing values. Git exclusions rechecked for keys, environment files, database journals/locks, exports, backups and Streamlit secrets.
+- GitHub-hosted CI remains **not run**; local changes must not be pushed without owner approval.
+
+#### Authenticated API verification — separate from implementation
+
+Local paper credentials were used for restricted reads only. The sandbox initially could not connect; approved network access allowed verification.
+
+- All **19** reviewed symbols passed current provider asset validation.
+- Paper calendar reads succeeded, including the November 27 early close and surrounding closed date.
+- IEX raw and SIP raw historical requests succeeded, independently persisted. This confirms access to those sampled historical requests; it does not promise all feeds/ranges.
+- A 20-second IEX WebSocket probe confirmed **authenticated=true**, **subscribed=true**, **bars_received=0**. It ran outside the supported trading session. Authentication/subscription is verified; actual live-session bar delivery and real disconnect/reconnect observation remain unverified. Reconnect behavior has offline test coverage.
+- A bounded 45-second independent collector run repaired all 19 symbols, saved 19 cursors through `2026-12-24T03:05:00Z`, and exited with persisted status **stopped**. No collector was left running.
+
+#### Actual historical coverage — not a full backfill
+
+At final inspection, the local ignored database contained **7,528 one-minute bars across 20 symbol/feed datasets**, all raw:
+
+| Sample | Stored bars | Actual timestamp span (UTC) |
+| --- | ---: | --- |
+| SPY IEX, November 27 | 220 | 2026-11-27 13:00–18:19 |
+| SPY SIP, November 27 | 762 | 2026-11-27 09:00–21:59 |
+| Recent IEX, all 19 symbols | 6,546 | 2026-12-23 13:07–21:56 (combined span) |
+
+The November 27 IEX sample contains all **210 expected regular-session minutes**, with no missing regular minutes, duplicates or zero-volume bars. Recent IEX coverage is sparse for some symbols: candidate missing regular minutes range from 0 to 300 of 390. These can reflect IEX's single-exchange activity and require investigation before research; no prices were filled. Counts and first/last timestamps do not establish continuous coverage. No years-long history, adjusted datasets or overnight data were downloaded.
+
+#### Assumptions, limitations and next steps
+
+- No target history range was specified. Explicit CLI/dashboard ranges control downloads; the collector initially repairs approximately one day. A full backfill is an operational choice, not silently assumed completed.
+- Conservative Basic policy: IEX stream only, 30-symbol cap, 16-minute historical cutoff, separate SIP history, no feed substitution. SDK pagination retries and transport hooks remain covered by tests before upgrades.
+- Research eligibility is limited to the reviewed universe and fresh provider metadata. Future execution still needs independent settled-cash, instrument and risk checks.
+- Overnight/feed eligibility remains unverified; unknown session coverage stays explicit. No future exchange-expansion dates are hardcoded.
+- Live-session bar delivery, a sustained collection soak and owner dashboard comparison remain operational verification items. Run the documented collector during an open session and inspect quality/heartbeat before relying on the data for research.
+- Phase 3 requires separate approval. No Phase 3 work has begun.

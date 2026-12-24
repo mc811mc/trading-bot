@@ -20,7 +20,7 @@ def test_initialization_and_watchlist_persist(tmp_path):
     initialize(path)
     with connect(path, readonly=True) as connection:
         assert len(watchlist(connection)) == 18
-        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 2
 
 
 def test_failed_transaction_rolls_back(tmp_path):
@@ -68,3 +68,25 @@ def test_invalid_ticker_rejected(tmp_path, symbol):
     with connect(path) as connection:
         with pytest.raises(ValueError):
             set_symbol(connection, symbol)
+
+
+def test_v1_migration_and_newer_schema_rejection(tmp_path):
+    import sqlite3
+    path=tmp_path/'legacy.sqlite3'
+    with sqlite3.connect(path) as c:
+        c.executescript('''CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT DEFAULT CURRENT_TIMESTAMP);
+        INSERT INTO schema_migrations(version) VALUES(1);
+        CREATE TABLE watchlist(symbol TEXT PRIMARY KEY,enabled INTEGER,updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+        INSERT INTO watchlist(symbol,enabled) VALUES('SPY',1);
+        CREATE TABLE settings(name TEXT PRIMARY KEY,value TEXT);
+        INSERT INTO settings VALUES('capacity','30');''')
+    initialize(path)
+    with connect(path) as c:
+        assert active_symbols(c)==['SPY']
+        assert c.execute('SELECT count(*) FROM bars').fetchone()[0]==0
+        c.execute('INSERT INTO schema_migrations(version) VALUES (99)')
+    with pytest.raises(ValueError):initialize(path)
+
+
+def test_free_plan_capacity_is_not_expandable(tmp_path):
+    with pytest.raises(ValueError):initialize(tmp_path/'db',31)

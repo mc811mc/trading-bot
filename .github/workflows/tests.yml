@@ -1,4 +1,4 @@
-name: Phase 1 tests
+name: Paper and market data tests
 on: [push, pull_request]
 permissions:
   contents: read
