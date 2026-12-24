@@ -1,0 +1,39 @@
+# Local credentials and developer configuration
+.env
+.env.*
+*.env
+.envrc
+!.env.example
+.streamlit/secrets.toml
+secrets/
+credentials/
+*.pem
+*.key
+*.p12
+.aws/
+
+# Runtime data, including SQLite journals and backups
+data/
+logs/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.log.*
+*.bak
+
+# Local Python and build artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.DS_Store

@@ -1,0 +1,22 @@
+# Development roadmap
+
+Phases 1 and 2 are authorized. Phase 2 implementation is in progress. The owner must approve each transition. See [the progress report](../PROGRESS.md) for the implemented files and verification results and [the project constraints](../AGENTS.md) for the trading mandate and risk limits.
+
+| Phase | Deliverable | What to verify before advancing |
+| --- | --- | --- |
+| 1 · Foundation and connectivity | Local read-only dashboard for the Alpaca paper account, positions and market clock. Secrets management, mocked tests and CI. | Check fail-closed configuration and run offline tests. Manually compare the dashboard with the owner's Alpaca paper account. |
+| 2 · Market data and storage | Collect US equity data for the research universe. Store bars, UTC timestamps and feed information in SQLite. | Verify data entitlement, gaps, duplicate handling and coverage across session boundaries and early closes. |
+| 3 · Strategies and backtesting | Define a common strategy interface that emits proposals. Evaluate individual rules with pandas, NumPy and QuantConnect LEAN. | Model spreads, fees and slippage. Use a held-out period, avoid look-ahead and record reproducible results for each candidate. |
+| 4 · Risk and paper execution | Build a deterministic risk engine, settled-cash checks, paper execution and persistent protective state. | Exercise every risk threshold, ineligible instruments, duplicate orders, partial fills, disconnects, stale inputs, restarts, reconciliation and emergency suspension using mocks. |
+| 5 · Supervised workflow | Extend the dashboard to show trade rationale and allow approval, editing or rejection. | Require a fresh risk check on the final approved proposal and prevent repeated approval from duplicating an order. |
+| 6 · AI-assisted analysis | Add OpenAI-assisted screening and news/catalyst analysis. | Capture the basis for each recommendation. AI output must go through the same deterministic checks as rule-based proposals. |
+| 7 · Autonomous paper evaluation | Run validated rules in a separate worker during regular sessions. Forward-test with a USD 10,000 paper baseline. | Review realized costs, drawdowns, fills, interruptions and differences from out-of-sample performance. Paper fills are simulated. [Alpaca paper trading](https://docs.alpaca.markets/us/docs/paper-trading) |
+| 8 · Cloud deployment and monitoring | Deploy the paper worker securely on AWS Lightsail. Add Telegram alerts, backups and monitoring. | Rehearse restore, restart, reconciliation and kill-switch recovery. Keep credentials private. |
+| 9 · Limited-capital live deployment | Separately scoped deployment requiring explicit owner authorization. | Review historical, held-out and forward paper results, operational readiness, account eligibility and final risk limits with the owner before enabling any live execution. |
+
+## Decisions to resolve in later phases
+
+- **Data and sessions.** Confirm the owner's available feed, session coverage, historical depth and adjustment policy. The regular-session clock supports Phase 1. Later, use the broker or exchange calendar for each supported session, including early closes, and verify overnight availability by instrument. [Alpaca calendar](https://alpaca.markets/sdks/python/api_reference/trading/calendar.html) · [Alpaca order eligibility](https://docs.alpaca.markets/us/docs/orders-at-alpaca)
+- **Cash and settlement.** The dashboard reports broker balances. Buying power can include margin, and displayed cash alone does not establish settled funds. Before execution, verify the account's restrictions and the authoritative source for settled cash, pending obligations and settlement dates. If that source is insufficient, block new purchases. [Alpaca account fields](https://alpaca.markets/sdks/python/api_reference/trading/models.html#alpaca.trading.models.TradeAccount)
+- **Risk accounting.** Before implementing the limits, define loss baselines, daily and weekly boundaries, equity high-water marks, treatment of unrealized P&L and cash flows, and funds reserved by pending orders. Specify how protective actions handle existing exposure and how the owner can clear a persistent suspension.
+- **Research acceptance.** Define out-of-sample and forward-paper evaluation periods and acceptance criteria before using the results to select a strategy. Model gaps and adverse fills because stop prices can differ from execution prices.
